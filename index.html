@@ -130,7 +130,7 @@
               <option value="pen">Pen</option>
               <option value="stroke-eraser">Stroke eraser (remove whole stroke)</option>
               <option value="eraser">Normal eraser (rub out parts)</option>
-              <option value="select">Lasso select + transform</option>
+              <option value="select">Lasso select + transform</option>\n              <option value="lasso-cut">Lasso cut (remove ink inside)</option>
             </select>
           </label>
           <label class="field">Pen color
@@ -335,7 +335,7 @@
       }
 
       const app = document.createElement("script");
-      app.src = "app.js?v=20261207-ctrlwheel-zoom";
+      app.src = "app.js?v=20261207-lasso-cut";
       document.body.appendChild(app);
     })();
   </script>
