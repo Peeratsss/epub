@@ -120,7 +120,7 @@ Removes portions of strokes where the eraser passes. Adjust **Eraser size** to c
 
 ### Lasso select and transform
 
-Choose **Lasso select + transform**, then draw a lasso around the strokes you want to select. A transform box appears around the selected ink.
+Choose **Lasso select + transform**, then draw a lasso around the strokes you want to select. A transform box appears around the selected ink.\n\n### Lasso cut\n\nChoose **Lasso cut (remove ink inside)** and draw a closed loop around the part of the drawing to remove. Ink inside the lasso is cut away; portions of strokes outside the loop remain as separate stroke segments. This can split a continuous stroke into multiple pieces. The operation is undoable with **Ctrl + Z**.
 
 - Drag inside the box to move the selected strokes.
 - Drag a corner handle to resize the selection.
