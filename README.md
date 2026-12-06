@@ -1,5 +1,10 @@
 # Reader
 
+> **AI assistance disclaimer:** This project was developed with AI assistance. The exact percentage of AI-written versus human-written work has not been measured, so no percentage is claimed.
+>
+> im sorry man :) i need to read some epub and pdf
+
+
 A personal, browser-based EPUB, PDF, and saved-web-article reader. Built with plain HTML, CSS, and JavaScript, using EPUB.js, PDF.js, and JSZip from CDNs. There is no build step or backend.
 
 **Live site:** https://peeratsss.github.io/epub/
@@ -34,7 +39,7 @@ A personal, browser-based EPUB, PDF, and saved-web-article reader. Built with pl
 - Customize reading appearance, including font, text size, line spacing, document theme, and app background.
 - Search book text and filter the table of contents.
 - Use a word-by-word Reading Helper and category-aware reference lookup.
-- Annotate PDFs with a pen, erasers, lasso selection, move/resize, undo, and adjustable stroke smoothing.
+- Annotate PDFs with a pen, erasers, lasso selection and transform, a separate lasso-cut mode, undo, and adjustable stroke smoothing.
 - Export and restore a portable annotation backup.
 
 ## Getting started
