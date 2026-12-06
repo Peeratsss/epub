@@ -506,6 +506,20 @@
     }, 250);
   }
 
+  let pdfZoomWheelTimer = null;
+  async function applyPdfZoom() {
+    if (mode !== "pdf" || !pdf) return;
+    const doc = pdf, page = pdfPage;
+    try {
+      await setupContinuousPdf();
+      if (doc !== pdf) return;
+      await renderPdfPage(page);
+      if (doc === pdf) pdfGo(page);
+    } catch (err) {
+      if (doc === pdf) openFailed(err);
+    }
+  }
+
   function initSettingsUI() {
     const sel = $("font-select");
     FONTS.forEach((f, i) => { const o = document.createElement("option"); o.value = i; o.textContent = f.name; sel.appendChild(o); });
@@ -580,21 +594,21 @@
     $("ink-stabilizer").addEventListener("input", e => { inkStabilizer=Number(e.target.value); store.set("inkStabilizer",inkStabilizer); updateInkCanvases(); });
     $("ink-eraser-size").addEventListener("input", e => { $("ink-eraser-size-label").textContent=e.target.value+" px"; });
     $("zoom-range").addEventListener("input", (e) => { $("zoom-label").textContent = e.target.value + "%"; });
-    $("zoom-range").addEventListener("change", async (e) => {
-      pdfZoom = +e.target.value / 100;
+    $("zoom-range").addEventListener("change", () => applyPdfZoom());
+    $("pdfview").addEventListener("wheel", (e) => {
+      if (!e.ctrlKey || mode !== "pdf" || !pdf) return;
+      e.preventDefault();
+      const slider = $("zoom-range");
+      const currentValue = Math.round(pdfZoom * 100);
+      const nextValue = Math.max(+slider.min, Math.min(+slider.max, currentValue + (e.deltaY < 0 ? 10 : -10)));
+      if (nextValue === currentValue) return;
+      pdfZoom = nextValue / 100;
+      slider.value = String(nextValue);
+      $("zoom-label").textContent = nextValue + "%";
       store.set("pdfZoom", pdfZoom);
-      if (mode !== "pdf" || !pdf) return;
-      const doc = pdf;
-      const page = pdfPage;
-      try {
-        await setupContinuousPdf();
-        if (doc !== pdf) return;
-        await renderPdfPage(page);
-        if (doc === pdf) pdfGo(page);
-      } catch (err) {
-        if (doc === pdf) openFailed(err);
-      }
-    });
+      clearTimeout(pdfZoomWheelTimer);
+      pdfZoomWheelTimer = setTimeout(() => applyPdfZoom(), 140);
+    }, { passive: false });
     $("theme").addEventListener("change", (e) => {
       theme = e.target.value;
       store.set("theme", theme);
