@@ -122,7 +122,7 @@
   let activeInkStroke = null;
   let inkTool = store.get("inkTool", "pen"), inkStabilizer = Number(store.get("inkStabilizer", 4));
   let inkUndo = [], selectedInk = null, movingInk = null, lassoPoints = [], transformInk = null;
-  if (!["pen", "stroke-eraser", "eraser", "select"].includes(inkTool)) inkTool = "pen";
+  if (!["pen", "stroke-eraser", "eraser", "select", "lasso-cut"].includes(inkTool)) inkTool = "pen";
   if (!Number.isFinite(inkStabilizer) || inkStabilizer < 0 || inkStabilizer > 10) inkStabilizer = 4;
   const inkSnapshot = (page) => { inkUndo.push({ page, strokes: JSON.parse(JSON.stringify(pdfInk[page] || [])) }); if (inkUndo.length > 50) inkUndo.shift(); };
   function saveInkPage(page) {
@@ -1475,6 +1475,48 @@
     for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){const a=polygon[i],b=polygon[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))inside=!inside;}
     return inside;
   }
+  function cutStrokeByLasso(stroke, polygon) {
+    const pts = stroke.points || [];
+    if (!pts.length) return [];
+    if (pts.length === 1) return pointInLasso(pts[0], polygon) ? [] : [{...stroke, points: pts.map(p=>({...p}))}];
+    const pieces = [];
+    let piece = [];
+    const pushPoint = p => {
+      const last = piece[piece.length - 1];
+      if (!last || inkDistance(last, p) > 1e-7) piece.push(p);
+    };
+    const flush = () => {
+      if (piece.length) pieces.push({...stroke, points: piece});
+      piece = [];
+    };
+    const intersectionTs = (p, q, a, b) => {
+      const rx=q.x-p.x, ry=q.y-p.y, sx=b.x-a.x, sy=b.y-a.y;
+      const den=rx*sy-ry*sx;
+      if (Math.abs(den)<1e-10) return null;
+      const ax=a.x-p.x, ay=a.y-p.y;
+      const t=(ax*sy-ay*sx)/den, u=(ax*ry-ay*rx)/den;
+      return t>=0&&t<=1&&u>=0&&u<=1?t:null;
+    };
+    for (let i=0;i<pts.length-1;i++) {
+      const p=pts[i], q=pts[i+1], cuts=[0,1];
+      for(let j=0;j<polygon.length;j++){
+        const t=intersectionTs(p,q,polygon[j],polygon[(j+1)%polygon.length]);
+        if(t!==null)cuts.push(t);
+      }
+      cuts.sort((a,b)=>a-b);
+      const unique=cuts.filter((t,k)=>!k||Math.abs(t-cuts[k-1])>1e-7);
+      for(let k=0;k<unique.length-1;k++){
+        const t0=unique[k],t1=unique[k+1],mid=(t0+t1)/2;
+        const sample={x:p.x+(q.x-p.x)*mid,y:p.y+(q.y-p.y)*mid};
+        const start={x:p.x+(q.x-p.x)*t0,y:p.y+(q.y-p.y)*t0};
+        const end={x:p.x+(q.x-p.x)*t1,y:p.y+(q.y-p.y)*t1};
+        if(!pointInLasso(sample,polygon)){pushPoint(start);pushPoint(end);}
+        else flush();
+      }
+    }
+    flush();
+    return pieces.filter(part=>part.points.length>0);
+  }
   function drawInkPage(pageNo, canvas) {
     if (!canvas) return;
     const rect=canvas.getBoundingClientRect(),width=rect.width||parseFloat(canvas.style.width)||1,height=rect.height||parseFloat(canvas.style.height)||1;
@@ -1539,7 +1581,21 @@
     const finish=()=>{
       if(activeInkStroke&&activeInkStroke.page===pageNo){(pdfInk[pageNo]||(pdfInk[pageNo]=[])).push(activeInkStroke.stroke);activeInkStroke=null;store.set("ink:"+current.id,pdfInk);}
       if(transformInk&&transformInk.page===pageNo){transformInk=null;movingInk=null;store.set("ink:"+current.id,pdfInk);}
-      if(lassoPoints.length&&lassoPoints[0].page===pageNo){if(lassoPoints.length>=3){const indices=[];(pdfInk[pageNo]||[]).forEach((st,i)=>{if((st.points||[]).some(q=>pointInLasso(q,lassoPoints)))indices.push(i);});selectedInk=indices.length?{page:pageNo,indices}:null;}lassoPoints=[];}
+      if(lassoPoints.length&&lassoPoints[0].page===pageNo){
+        if(lassoPoints.length>=3){
+          if(inkTool==="lasso-cut"){
+            inkSnapshot(pageNo);
+            pdfInk[pageNo]=(pdfInk[pageNo]||[]).flatMap(st=>cutStrokeByLasso(st,lassoPoints));
+            selectedInk=null;
+            store.set("ink:"+current.id,pdfInk);
+            toast("Ink inside the lasso cut away. Ctrl + Z to undo.");
+          } else {
+            const indices=[];(pdfInk[pageNo]||[]).forEach((st,i)=>{if((st.points||[]).some(q=>pointInLasso(q,lassoPoints)))indices.push(i);});
+            selectedInk=indices.length?{page:pageNo,indices}:null;
+          }
+        }
+        lassoPoints=[];
+      }
       drawInkPage(pageNo,canvas);
     };
     canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);drawInkPage(pageNo,canvas);
@@ -1547,7 +1603,7 @@
   function updateInkCanvases() {
     document.querySelectorAll(".ink-canvas").forEach((canvas) => {
       canvas.style.pointerEvents = inkEnabled && mode === "pdf" ? "auto" : "none";
-      canvas.style.cursor = ({pen:"crosshair","stroke-eraser":"not-allowed",eraser:"cell",select:"crosshair"})[inkTool] || "crosshair";
+      canvas.style.cursor = ({pen:"crosshair","stroke-eraser":"not-allowed",eraser:"cell",select:"crosshair","lasso-cut":"crosshair"})[inkTool] || "crosshair";
     });
     const toggle = $("ink-toggle");
     if (toggle) {
