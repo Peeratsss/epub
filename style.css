@@ -316,3 +316,7 @@ body[data-theme=dark] .hl-rect,body[data-theme=slate] .hl-rect{mix-blend-mode:no
 .pdf-page .ink-canvas{position:absolute;inset:0;z-index:5;display:block;max-width:none;cursor:crosshair}
 
 .pdf-page .ink-canvas{filter:none!important}
+
+/* PDF annotation tool controls */
+.ink-settings .field{margin-bottom:14px}
+.pdf-page .ink-canvas{filter:none!important}
