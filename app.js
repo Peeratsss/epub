@@ -124,7 +124,7 @@
   let inkUndo = [], selectedInk = null, movingInk = null;
   if (!["pen", "stroke-eraser", "eraser", "select"].includes(inkTool)) inkTool = "pen";
   if (!Number.isFinite(inkStabilizer) || inkStabilizer < 0 || inkStabilizer > 10) inkStabilizer = 4;
-  const inkSnapshot = (page) => inkUndo.push({ page, strokes: JSON.parse(JSON.stringify(pdfInk[page] || [])) });
+  const inkSnapshot = (page) => { inkUndo.push({ page, strokes: JSON.parse(JSON.stringify(pdfInk[page] || [])) }); if (inkUndo.length > 50) inkUndo.shift(); };
   function saveInkPage(page) {
     store.set("ink:" + current.id, pdfInk);
     document.querySelectorAll(".ink-canvas").forEach(c => { if (+c.closest(".pdf-page")?.dataset.page === +page) drawInkPage(page, c); });
