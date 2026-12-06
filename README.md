@@ -1,7 +1,6 @@
 # Reader
 
-> **AI assistance disclaimer:** This project was developed with AI assistance. The exact percentage of AI-written versus human-written work has not been measured, so no percentage is claimed.
->
+> **AI assistance disclaimer:** This project was developed with AI assistance. 
 > im sorry man :) i need to read some epub and pdf
 
 
