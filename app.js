@@ -61,6 +61,8 @@
   let fontIdx = store.get("fontIdx", 0);
   let lineH = store.get("lineH", 0); // 0 = book default, otherwise e.g. 1.6
   let pdfZoom = store.get("pdfZoom", 1);
+  let mobileReadMode = store.get("mobileReadMode", "paged");
+  if (!["paged", "scroll"].includes(mobileReadMode)) mobileReadMode = "paged";
   let helperEnabled = store.get("helperEnabled", false);
   let dictionaryEnabled = store.get("dictionaryEnabled", true);
   let helperMode = store.get("helperMode", "underline");
@@ -528,6 +530,25 @@
     $("lh-range").value = lineH ? Math.round(lineH * 10) : 11;
     $("lh-label").textContent = lineH ? lineH.toFixed(1) : "Default";
     $("zoom-range").value = Math.round(pdfZoom * 100); $("zoom-label").textContent = Math.round(pdfZoom * 100) + "%";
+    const mobileModeSelect = $("mobile-reading-mode");
+    if (mobileModeSelect) mobileModeSelect.value = mobileReadMode;
+    if (mobileModeSelect) mobileModeSelect.addEventListener("change", async (e) => {
+      mobileReadMode = e.target.value;
+      store.set("mobileReadMode", mobileReadMode);
+      if (!window.matchMedia("(max-width: 600px)").matches) return;
+      if (mode === "epub" && rendition) {
+        const loc = rendition.currentLocation();
+        const cfi = loc && loc.start && loc.start.cfi;
+        rendition.flow(mobileReadMode === "scroll" ? "scrolled-doc" : "paginated");
+        rendition.resize();
+        if (cfi) rendition.display(cfi);
+      } else if (mode === "pdf" && pdf) {
+        const page = pdfPage;
+        await setupContinuousPdf();
+        await renderPdfPage(page);
+        pdfGo(page);
+      }
+    });
     $("helper-mode").value = helperMode;
     $("helper-left-words").value = helperLeftWords;
     $("helper-right-words").value = helperRightWords;
@@ -1159,6 +1180,8 @@
     root.innerHTML = "";
     const first = await pdf.getPage(1);
     const isMobileLayout = window.matchMedia("(max-width: 600px)").matches;
+    const horizontalPages = isMobileLayout && mobileReadMode === "paged";
+    root.classList.toggle("mobile-horizontal-pages", horizontalPages);
     const availablePageWidth = isMobileLayout ? Math.max(160, view.clientWidth - 32) : Math.max(view.clientWidth - 44, 280);
     const base = Math.min(availablePageWidth, 900) / first.getViewport({ scale: 1 }).width;
     pdfPageScale = Math.max(base, 0.1) * pdfZoom;
@@ -1246,7 +1269,7 @@
     hideSelbar();
     const node = pdfPageNodes.get(n);
     if (node) {
-      node.scrollIntoView({ behavior: "auto", block: "start" });
+      node.scrollIntoView({ behavior: window.matchMedia("(max-width: 600px)").matches ? "smooth" : "auto", block: "start", inline: mobileReadMode === "paged" ? "center" : "nearest" });
       renderPdfPage(n).catch(openFailed);
     }
     clearTimeout(saveTimer);
