@@ -116,6 +116,10 @@
   let pdfObserver = null, pdfPageNodes = new Map(), pdfRendered = new Set(), pdfPageScale = 1, pdfScrollTimer = null;
   let tocFlat = [];
   let bookmarks = [], anns = [];
+  let pdfInk = {}, inkEnabled = false, inkColor = store.get("inkColor", "#000000"), inkSize = Number(store.get("inkSize", 3));
+  if (!["#000000", "#e53935", "#1976d2", "#2e9d50"].includes(inkColor)) inkColor = "#000000";
+  if (!Number.isFinite(inkSize) || inkSize < 1 || inkSize > 10) inkSize = 3;
+  let activeInkStroke = null;
   let pendingSel = null, editingId = null, notesTab = "bm";
 
   const saveBookmarks = () => store.set("bm:" + current.id, bookmarks);
@@ -142,7 +146,8 @@
       type: meta.type || "",
       bookmarks: store.get("bm:" + meta.id, []),
       annotations: store.get("an:" + meta.id, []),
-    })).filter((item) => item.bookmarks.length || item.annotations.length);
+      ink: store.get("ink:" + meta.id, {}),
+    })).filter((item) => item.bookmarks.length || item.annotations.length || Object.values(item.ink || {}).some((strokes) => Array.isArray(strokes) && strokes.length));
     if (!books.length) { toast("There are no bookmarks or highlights to back up yet."); return; }
     const payload = {
       format: "papertrail-annotations",
@@ -198,9 +203,12 @@
         const oldAnnotations = store.get("an:" + targetId, []);
         const nextBookmarks = mergeBackupItems(oldBookmarks, item.bookmarks);
         const nextAnnotations = mergeBackupItems(oldAnnotations, item.annotations);
+        const oldInk = store.get("ink:" + targetId, {});
+        const nextInk = { ...(oldInk && typeof oldInk === "object" ? oldInk : {}), ...(item.ink && typeof item.ink === "object" ? item.ink : {}) };
         store.set("bm:" + targetId, nextBookmarks);
         store.set("an:" + targetId, nextAnnotations);
-        if (nextBookmarks.length || nextAnnotations.length) restored++;
+        store.set("ink:" + targetId, nextInk);
+        if (nextBookmarks.length || nextAnnotations.length || Object.values(nextInk).some((strokes) => Array.isArray(strokes) && strokes.length)) restored++;
         else unmatched++;
       }
       toast("Restored annotations for " + restored + " book(s). Existing items were merged, not erased.");
@@ -534,6 +542,17 @@
       store.set("lineH", lineH);
       applyTypography();
     });
+    $("ink-toggle").checked = inkEnabled;
+    $("ink-color").value = inkColor;
+    $("ink-size").value = inkSize;
+    updateInkCanvases();
+    $("ink-toggle").addEventListener("change", (e) => {
+      inkEnabled = e.target.checked;
+      updateInkCanvases();
+      toast(inkEnabled ? "Annotation pen enabled." : "Annotation pen disabled.");
+    });
+    $("ink-color").addEventListener("change", (e) => { inkColor = e.target.value; store.set("inkColor", inkColor); });
+    $("ink-size").addEventListener("input", (e) => { inkSize = Number(e.target.value); store.set("inkSize", inkSize); updateInkCanvases(); });
     $("zoom-range").addEventListener("input", (e) => { $("zoom-label").textContent = e.target.value + "%"; });
     $("zoom-range").addEventListener("change", async (e) => {
       pdfZoom = +e.target.value / 100;
@@ -568,6 +587,7 @@
     const isPdf = mode === "pdf", isArticle = mode === "article";
     ["font-field", "size-field", "lh-field"].forEach((id) => ($(id).hidden = isPdf));
     $("zoom-field").hidden = !isPdf;
+    $("ink-settings").hidden = !isPdf;
     $("book-theme-field").hidden = isPdf || isArticle;
     $("epub-sheet").hidden = isPdf || isArticle;
     $("pdfview").hidden = !isPdf;
@@ -777,7 +797,7 @@
         e.stopPropagation();
         if (confirm(`Remove “${b.title}” from your library? Its bookmarks and notes will be deleted too.`)) {
           await deleteBook(b.id);
-          ["pos:", "bm:", "an:", "loc:"].forEach((p) => localStorage.removeItem(p + b.id));
+          ["pos:", "bm:", "an:", "ink:", "loc:"].forEach((p) => localStorage.removeItem(p + b.id));
           renderLibrary();
         }
       });
@@ -794,6 +814,7 @@
     current = meta;
     bookmarks = store.get("bm:" + meta.id, []);
     anns = store.get("an:" + meta.id, []);
+    pdfInk = store.get("ink:" + meta.id, {}) || {};
     $("library").hidden = true;
     $("reader").hidden = false;
     $("book-title").textContent = meta.title;
@@ -899,7 +920,7 @@
     pdfPageNodes.clear(); pdfRendered.clear(); clearTimeout(pdfScrollTimer);
     pdfReferenceMap = new Map();
     pdfAuthorYearMap = new Map();
-    current = null; mode = null; tocFlat = []; bookmarks = []; anns = [];
+    current = null; mode = null; tocFlat = []; bookmarks = []; anns = []; pdfInk = {}; activeInkStroke = null;
     if (typeof helperDocs !== "undefined") { helperDocs.forEach(clearHelperDoc); helperDocs.clear(); }
     pendingSel = null;
     $("viewer").innerHTML = "";
@@ -1150,6 +1171,7 @@
       await pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp, textDivs: [] }).promise;
       addPdfReferenceLinks(doc, wrap, tl, n);
       drawPdfHighlights(n, wrap);
+      setupInkCanvas(wrap, n, vp);
       const annotations = await page.getAnnotations();
       annotations.filter((x) => x.subtype === "Link" && x.rect).forEach((ann) => {
         const rect = vp.convertToViewportRectangle(ann.rect);
@@ -1401,6 +1423,89 @@
     return label;
   }
 
+  function drawInkPage(pageNo, canvas) {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const width = rect.width || parseFloat(canvas.style.width) || 1;
+    const height = rect.height || parseFloat(canvas.style.height) || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const strokes = [...(Array.isArray(pdfInk[pageNo]) ? pdfInk[pageNo] : [])];
+    if (activeInkStroke && activeInkStroke.page === pageNo) strokes.push(activeInkStroke.stroke);
+    strokes.forEach((stroke) => {
+      if (!stroke || !Array.isArray(stroke.points) || !stroke.points.length) return;
+      ctx.beginPath();
+      ctx.strokeStyle = stroke.color || "#000000";
+      ctx.lineWidth = Math.max(0.5, (Number(stroke.width) || 0.003) * width);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      stroke.points.forEach((point, index) => {
+        const x = point.x * width, y = point.y * height;
+        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      if (stroke.points.length === 1) {
+        const p = stroke.points[0]; ctx.lineTo(p.x * width + 0.01, p.y * height + 0.01);
+      }
+      ctx.stroke();
+    });
+  }
+
+  function setupInkCanvas(pageWrap, pageNo, viewport) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = document.createElement("canvas");
+    canvas.className = "ink-canvas";
+    canvas.width = Math.floor(viewport.width * dpr);
+    canvas.height = Math.floor(viewport.height * dpr);
+    canvas.style.width = viewport.width + "px";
+    canvas.style.height = viewport.height + "px";
+    canvas.style.pointerEvents = inkEnabled ? "auto" : "none";
+    canvas.style.touchAction = "none";
+    pageWrap.appendChild(canvas);
+    const pointAt = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) };
+    };
+    canvas.addEventListener("pointerdown", (event) => {
+      if (!inkEnabled || event.button !== 0) return;
+      event.preventDefault(); event.stopPropagation();
+      canvas.setPointerCapture(event.pointerId);
+      activeInkStroke = { page: pageNo, stroke: { color: inkColor, width: inkSize / canvas.getBoundingClientRect().width, points: [pointAt(event)] } };
+      drawInkPage(pageNo, canvas);
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!activeInkStroke || activeInkStroke.page !== pageNo) return;
+      event.preventDefault(); event.stopPropagation();
+      activeInkStroke.stroke.points.push(pointAt(event));
+      drawInkPage(pageNo, canvas);
+    });
+    const finishStroke = (event) => {
+      if (!activeInkStroke || activeInkStroke.page !== pageNo) return;
+      event.preventDefault(); event.stopPropagation();
+      if (!pdfInk[pageNo]) pdfInk[pageNo] = [];
+      pdfInk[pageNo].push(activeInkStroke.stroke);
+      activeInkStroke = null;
+      store.set("ink:" + current.id, pdfInk);
+      drawInkPage(pageNo, canvas);
+    };
+    canvas.addEventListener("pointerup", finishStroke);
+    canvas.addEventListener("pointercancel", finishStroke);
+    drawInkPage(pageNo, canvas);
+  }
+
+  function updateInkCanvases() {
+    document.querySelectorAll(".ink-canvas").forEach((canvas) => {
+      canvas.style.pointerEvents = inkEnabled && mode === "pdf" ? "auto" : "none";
+    });
+    const toggle = $("ink-toggle");
+    if (toggle) {
+      toggle.checked = inkEnabled;
+      toggle.setAttribute("aria-pressed", inkEnabled ? "true" : "false");
+    }
+    const sizeLabel = $("ink-size-label");
+    if (sizeLabel) sizeLabel.textContent = inkSize + " px";
+  }
+
   function drawPdfHighlights(pageNo = pdfPage, pageWrap = $("pdfpage").querySelector('[data-page="' + pdfPage + '"]')) {
     const layer = pageWrap && pageWrap.querySelector(".hlLayer");
     if (!layer) return;
@@ -1452,10 +1557,11 @@
   // swipe to turn pages on touch screens (only when the page isn't zoomed wider than the screen)
   let psx = null, psy = null;
   $("pdfview").addEventListener("touchstart", (e) => {
+    if (e.target.closest && e.target.closest(".ink-canvas")) { psx = null; return; }
     if (e.touches.length === 1) { psx = e.touches[0].clientX; psy = e.touches[0].clientY; } else psx = null;
   }, { passive: true });
   $("pdfview").addEventListener("touchend", (e) => {
-    if (psx === null || mode !== "pdf") return;
+    if ((e.target.closest && e.target.closest(".ink-canvas")) || psx === null || mode !== "pdf") return;
     const dx = e.changedTouches[0].clientX - psx, dy = e.changedTouches[0].clientY - psy;
     psx = null;
     const v = $("pdfview");
