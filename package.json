@@ -13,5 +13,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0"
-  }
+  },
+  "description": "Capacitor Android wrapper for the shared Reader web app"
 }
