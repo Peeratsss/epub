@@ -354,3 +354,31 @@ body[data-theme=dark] .hl-rect,body[data-theme=slate] .hl-rect{mix-blend-mode:no
  input, select, textarea, button { touch-action:manipulation; }
  .pdf-page .ink-canvas { touch-action:none; }
 }
+
+
+/* Responsive mobile paper layout and optional horizontal page flow */
+@media (max-width: 600px) {
+  #stage { justify-content:center; align-items:stretch; padding:clamp(6px, 2vw, 14px); }
+  #epub-sheet {
+    width:min(100%, calc((100dvh - 190px) * 8.5 / 11));
+    height:auto;
+    max-width:none;
+    max-height:calc(100dvh - 190px);
+    aspect-ratio:8.5 / 11;
+    flex:0 1 auto;
+    margin-inline:auto;
+    align-self:center;
+  }
+  #viewer, #viewer .epub-container { width:100% !important; height:100% !important; }
+  #pdfview { display:block; width:100%; min-width:0; padding:clamp(8px, 2vw, 14px); scroll-behavior:smooth; }
+  #pdfpage { width:100%; min-width:100%; align-items:center; justify-content:flex-start; }
+  #pdfpage.mobile-horizontal-pages { flex-direction:row; align-items:center; justify-content:flex-start; width:max-content; min-width:100%; gap:clamp(10px, 3vw, 18px); padding:0 max(0px, calc((100vw - 100%) / 2)); }
+  #pdfpage.mobile-horizontal-pages .pdf-page { scroll-snap-align:center; }
+  #pdfview:has(#pdfpage.mobile-horizontal-pages) { overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; }
+  #pdfview:not(:has(#pdfpage.mobile-horizontal-pages)) { overflow-x:hidden; overflow-y:auto; }
+  .mobile-reading-mode-field { display:block; }
+}
+@media (min-width: 601px) { .mobile-reading-mode-field { display:none; } }
+@media (prefers-reduced-motion: no-preference) and (max-width:600px) {
+  #pdfview, #viewer { scroll-behavior:smooth; }
+}
