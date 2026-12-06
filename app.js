@@ -565,7 +565,9 @@
     });
     $("ink-toggle").checked = inkEnabled;
     $("ink-color").value = inkColor;
-    $("ink-size").value = inkSize;\n    $("ink-tool").value = inkTool;\n    $("ink-stabilizer").value = inkStabilizer;
+    $("ink-size").value = inkSize;
+    $("ink-tool").value = inkTool;
+    $("ink-stabilizer").value = inkStabilizer;
     updateInkCanvases();
     $("ink-toggle").addEventListener("change", (e) => {
       inkEnabled = e.target.checked;
@@ -573,7 +575,10 @@
       toast(inkEnabled ? "Annotation pen enabled." : "Annotation pen disabled.");
     });
     $("ink-color").addEventListener("change", (e) => { inkColor = e.target.value; store.set("inkColor", inkColor); });
-    $("ink-size").addEventListener("input", (e) => { inkSize = Number(e.target.value); store.set("inkSize", inkSize); updateInkCanvases(); });\n    $("ink-tool").addEventListener("change", e => { inkTool=e.target.value; store.set("inkTool",inkTool); updateInkCanvases(); });\n    $("ink-stabilizer").addEventListener("input", e => { inkStabilizer=Number(e.target.value); store.set("inkStabilizer",inkStabilizer); updateInkCanvases(); });
+    $("ink-size").addEventListener("input", (e) => { inkSize = Number(e.target.value); store.set("inkSize", inkSize); updateInkCanvases(); });
+    $("ink-tool").addEventListener("change", e => { inkTool=e.target.value; store.set("inkTool",inkTool); updateInkCanvases(); });
+    $("ink-stabilizer").addEventListener("input", e => { inkStabilizer=Number(e.target.value); store.set("inkStabilizer",inkStabilizer); updateInkCanvases(); });
+    $("ink-eraser-size").addEventListener("input", e => { $("ink-eraser-size-label").textContent=e.target.value+" px"; });
     $("zoom-range").addEventListener("input", (e) => { $("zoom-label").textContent = e.target.value + "%"; });
     $("zoom-range").addEventListener("change", async (e) => {
       pdfZoom = +e.target.value / 100;
@@ -1513,7 +1518,8 @@
 
   function updateInkCanvases() {
     document.querySelectorAll(".ink-canvas").forEach((canvas) => {
-      canvas.style.pointerEvents = inkEnabled && mode === "pdf" ? "auto" : "none";\n      canvas.style.cursor = ({pen:"crosshair","stroke-eraser":"not-allowed",eraser:"cell",select:"move"})[inkTool] || "crosshair";
+      canvas.style.pointerEvents = inkEnabled && mode === "pdf" ? "auto" : "none";
+      canvas.style.cursor = ({pen:"crosshair","stroke-eraser":"not-allowed",eraser:"cell",select:"move"})[inkTool] || "crosshair";
     });
     const toggle = $("ink-toggle");
     if (toggle) {
@@ -2429,7 +2435,9 @@
     else if (book && book.locations.length()) rendition.display(book.locations.cfiFromPercentage(e.target.value / 100));
   });
   document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && mode === "pdf" && inkEnabled && !$("reader").hidden) { e.preventDefault(); undoInk(); return; }\n    if (e.key === "Delete" && mode === "pdf" && inkEnabled && selectedInk) { e.preventDefault(); inkSnapshot(selectedInk.page); const page=selectedInk.page; pdfInk[page].splice(selectedInk.index,1); selectedInk=null; saveInkPage(page); return; }\n    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && mode && !$("reader").hidden) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && mode === "pdf" && inkEnabled && !$("reader").hidden) { e.preventDefault(); undoInk(); return; }
+    if (e.key === "Delete" && mode === "pdf" && inkEnabled && selectedInk) { e.preventDefault(); inkSnapshot(selectedInk.page); const page=selectedInk.page; pdfInk[page].splice(selectedInk.index,1); selectedInk=null; saveInkPage(page); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && mode && !$("reader").hidden) {
       e.preventDefault();
       e.stopPropagation();
       openSearch();
