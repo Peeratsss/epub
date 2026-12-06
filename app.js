@@ -1544,7 +1544,7 @@
 
   // click a PDF highlight to open its note
   $("pdfpage").addEventListener("click", (e) => {
-    if (window.getSelection().toString() || e.target.closest(".pdf-link, .pdf-ref-link")) return;
+    if (window.getSelection().toString() || e.target.closest(".pdf-link, .pdf-ref-link, .ink-canvas")) return;
     const pageEl = e.target.closest(".pdf-page");
     if (!pageEl) return;
     const pageNo = +pageEl.dataset.page;
