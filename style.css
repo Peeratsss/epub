@@ -314,3 +314,5 @@ body[data-theme=dark] .hl-rect,body[data-theme=slate] .hl-rect{mix-blend-mode:no
 .ink-toggle-field input{width:auto}
 .ink-hint{font-size:11px;line-height:1.45;color:var(--muted);margin:8px 0 0}
 .pdf-page .ink-canvas{position:absolute;inset:0;z-index:5;display:block;max-width:none;cursor:crosshair}
+
+.pdf-page .ink-canvas{filter:none!important}
