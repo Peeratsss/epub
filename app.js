@@ -120,6 +120,27 @@
   if (!["#000000", "#e53935", "#1976d2", "#2e9d50"].includes(inkColor)) inkColor = "#000000";
   if (!Number.isFinite(inkSize) || inkSize < 1 || inkSize > 10) inkSize = 3;
   let activeInkStroke = null;
+  let inkTool = store.get("inkTool", "pen"), inkStabilizer = Number(store.get("inkStabilizer", 4));
+  let inkUndo = [], selectedInk = null, movingInk = null;
+  if (!["pen", "stroke-eraser", "eraser", "select"].includes(inkTool)) inkTool = "pen";
+  if (!Number.isFinite(inkStabilizer) || inkStabilizer < 0 || inkStabilizer > 10) inkStabilizer = 4;
+  const inkSnapshot = (page) => inkUndo.push({ page, strokes: JSON.parse(JSON.stringify(pdfInk[page] || [])) });
+  function saveInkPage(page) {
+    store.set("ink:" + current.id, pdfInk);
+    document.querySelectorAll(".ink-canvas").forEach(c => { if (+c.closest(".pdf-page")?.dataset.page === +page) drawInkPage(page, c); });
+  }
+  function undoInk() {
+    if (!inkUndo.length || mode !== "pdf" || !current) return;
+    const previous = inkUndo.pop();
+    pdfInk[previous.page] = previous.strokes;
+    selectedInk = null; saveInkPage(previous.page); toast("Annotation action undone.");
+  }
+  function inkDistance(a, b) { return Math.hypot(a.x-b.x, a.y-b.y); }
+  function nearestInkStroke(page, point, radius) {
+    let best=null, distance=radius;
+    (pdfInk[page]||[]).forEach((stroke,index)=>stroke.points.forEach(p=>{const d=inkDistance(point,p);if(d<distance){distance=d;best=index;}}));
+    return best;
+  }
   let pendingSel = null, editingId = null, notesTab = "bm";
 
   const saveBookmarks = () => store.set("bm:" + current.id, bookmarks);
@@ -544,7 +565,7 @@
     });
     $("ink-toggle").checked = inkEnabled;
     $("ink-color").value = inkColor;
-    $("ink-size").value = inkSize;
+    $("ink-size").value = inkSize;\n    $("ink-tool").value = inkTool;\n    $("ink-stabilizer").value = inkStabilizer;
     updateInkCanvases();
     $("ink-toggle").addEventListener("change", (e) => {
       inkEnabled = e.target.checked;
@@ -552,7 +573,7 @@
       toast(inkEnabled ? "Annotation pen enabled." : "Annotation pen disabled.");
     });
     $("ink-color").addEventListener("change", (e) => { inkColor = e.target.value; store.set("inkColor", inkColor); });
-    $("ink-size").addEventListener("input", (e) => { inkSize = Number(e.target.value); store.set("inkSize", inkSize); updateInkCanvases(); });
+    $("ink-size").addEventListener("input", (e) => { inkSize = Number(e.target.value); store.set("inkSize", inkSize); updateInkCanvases(); });\n    $("ink-tool").addEventListener("change", e => { inkTool=e.target.value; store.set("inkTool",inkTool); updateInkCanvases(); });\n    $("ink-stabilizer").addEventListener("input", e => { inkStabilizer=Number(e.target.value); store.set("inkStabilizer",inkStabilizer); updateInkCanvases(); });
     $("zoom-range").addEventListener("input", (e) => { $("zoom-label").textContent = e.target.value + "%"; });
     $("zoom-range").addEventListener("change", async (e) => {
       pdfZoom = +e.target.value / 100;
@@ -1425,77 +1446,74 @@
 
   function drawInkPage(pageNo, canvas) {
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const width = rect.width || parseFloat(canvas.style.width) || 1;
-    const height = rect.height || parseFloat(canvas.style.height) || 1;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const strokes = [...(Array.isArray(pdfInk[pageNo]) ? pdfInk[pageNo] : [])];
-    if (activeInkStroke && activeInkStroke.page === pageNo) strokes.push(activeInkStroke.stroke);
-    strokes.forEach((stroke) => {
-      if (!stroke || !Array.isArray(stroke.points) || !stroke.points.length) return;
-      ctx.beginPath();
-      ctx.strokeStyle = stroke.color || "#000000";
-      ctx.lineWidth = Math.max(0.5, (Number(stroke.width) || 0.003) * width);
-      ctx.lineCap = "round"; ctx.lineJoin = "round";
-      stroke.points.forEach((point, index) => {
-        const x = point.x * width, y = point.y * height;
-        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      if (stroke.points.length === 1) {
-        const p = stroke.points[0]; ctx.lineTo(p.x * width + 0.01, p.y * height + 0.01);
-      }
-      ctx.stroke();
+    const rect=canvas.getBoundingClientRect(), width=rect.width||parseFloat(canvas.style.width)||1, height=rect.height||parseFloat(canvas.style.height)||1;
+    const dpr=Math.min(window.devicePixelRatio||1,2), ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,canvas.width,canvas.height); ctx.setTransform(dpr,0,0,dpr,0,0);
+    const strokes=[...(Array.isArray(pdfInk[pageNo])?pdfInk[pageNo]:[])];
+    if(activeInkStroke&&activeInkStroke.page===pageNo)strokes.push(activeInkStroke.stroke);
+    strokes.forEach((stroke,index)=>{
+      if(!stroke||!Array.isArray(stroke.points)||!stroke.points.length)return;
+      ctx.beginPath();ctx.strokeStyle=stroke.color||"#000000";ctx.lineWidth=Math.max(.5,(Number(stroke.width)||.003)*width);ctx.lineCap="round";ctx.lineJoin="round";
+      stroke.points.forEach((p,i)=>{const x=p.x*width,y=p.y*height;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+      if(stroke.points.length===1){const p=stroke.points[0];ctx.lineTo(p.x*width+.01,p.y*height+.01);}ctx.stroke();
+      if(selectedInk&&selectedInk.page===pageNo&&selectedInk.index===index){const p=stroke.points[0];ctx.beginPath();ctx.arc(p.x*width,p.y*height,7,0,Math.PI*2);ctx.strokeStyle="#cd6ceb";ctx.lineWidth=2;ctx.stroke();}
     });
   }
-
-  function setupInkCanvas(pageWrap, pageNo, viewport) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const canvas = document.createElement("canvas");
-    canvas.className = "ink-canvas";
-    canvas.width = Math.floor(viewport.width * dpr);
-    canvas.height = Math.floor(viewport.height * dpr);
-    canvas.style.width = viewport.width + "px";
-    canvas.style.height = viewport.height + "px";
-    canvas.style.pointerEvents = inkEnabled ? "auto" : "none";
-    canvas.style.touchAction = "none";
+  function eraseAt(page, point, canvas) {
+    const strokes=pdfInk[page]||[], radius=Math.max(.006,Number($("ink-eraser-size")?.value||18)/canvas.clientWidth);
+    if(inkTool==="stroke-eraser"){
+      const idx=nearestInkStroke(page,point,radius+inkSize/canvas.clientWidth);
+      if(idx!=null){strokes.splice(idx,1);selectedInk=null;}
+    } else if(inkTool==="eraser"){
+      const next=[];
+      strokes.forEach(stroke=>{
+        let segment=[];
+        const flush=()=>{if(segment.length)next.push({...stroke,points:segment});segment=[];};
+        stroke.points.forEach(p=>{if(inkDistance(p,point)<=radius)flush();else segment.push(p);});flush();
+      });
+      pdfInk[page]=next;
+    }
+    store.set("ink:"+current.id,pdfInk);
+  }
+  function setupInkCanvas(pageWrap,pageNo,viewport) {
+    const dpr=Math.min(window.devicePixelRatio||1,2),canvas=document.createElement("canvas");
+    canvas.className="ink-canvas";canvas.width=Math.floor(viewport.width*dpr);canvas.height=Math.floor(viewport.height*dpr);
+    canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";canvas.style.pointerEvents=inkEnabled?"auto":"none";canvas.style.touchAction="none";
     pageWrap.appendChild(canvas);
-    const pointAt = (event) => {
-      const rect = canvas.getBoundingClientRect();
-      return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) };
-    };
-    canvas.addEventListener("pointerdown", (event) => {
-      if (!inkEnabled || event.button !== 0) return;
-      event.preventDefault(); event.stopPropagation();
-      canvas.setPointerCapture(event.pointerId);
-      activeInkStroke = { page: pageNo, stroke: { color: inkColor, width: inkSize / canvas.getBoundingClientRect().width, points: [pointAt(event)] } };
-      drawInkPage(pageNo, canvas);
+    const pointAt=e=>{const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};
+    canvas.addEventListener("pointerdown",e=>{
+      if(!inkEnabled||e.button!==0)return;e.preventDefault();e.stopPropagation();canvas.setPointerCapture(e.pointerId);
+      const p=pointAt(e);
+      if(inkTool==="pen"){inkSnapshot(pageNo);activeInkStroke={page:pageNo,stroke:{color:inkColor,width:inkSize/canvas.clientWidth,points:[p]}};}
+      else if(inkTool==="select"){
+        const idx=nearestInkStroke(pageNo,p,Math.max(.018,inkSize/canvas.clientWidth*3));
+        selectedInk=idx==null?null:{page:pageNo,index:idx};
+        if(idx!=null){inkSnapshot(pageNo);movingInk={page:pageNo,index:idx,last:p};}
+      } else {inkSnapshot(pageNo);eraseAt(pageNo,p,canvas);}
+      drawInkPage(pageNo,canvas);
     });
-    canvas.addEventListener("pointermove", (event) => {
-      if (!activeInkStroke || activeInkStroke.page !== pageNo) return;
-      event.preventDefault(); event.stopPropagation();
-      activeInkStroke.stroke.points.push(pointAt(event));
-      drawInkPage(pageNo, canvas);
+    canvas.addEventListener("pointermove",e=>{
+      if(!inkEnabled)return;
+      if(activeInkStroke&&activeInkStroke.page===pageNo){
+        e.preventDefault();e.stopPropagation();const raw=pointAt(e),pts=activeInkStroke.stroke.points,prev=pts[pts.length-1],strength=inkStabilizer/10;
+        pts.push({x:prev.x*strength+raw.x*(1-strength),y:prev.y*strength+raw.y*(1-strength)});drawInkPage(pageNo,canvas);
+      } else if(movingInk&&movingInk.page===pageNo){
+        const p=pointAt(e),dx=p.x-movingInk.last.x,dy=p.y-movingInk.last.y,stroke=(pdfInk[pageNo]||[])[movingInk.index];
+        if(stroke)stroke.points=stroke.points.map(q=>({x:Math.max(0,Math.min(1,q.x+dx)),y:Math.max(0,Math.min(1,q.y+dy))}));
+        movingInk.last=p;drawInkPage(pageNo,canvas);
+      } else if(e.buttons===1&&(inkTool==="eraser"||inkTool==="stroke-eraser")){eraseAt(pageNo,pointAt(e),canvas);drawInkPage(pageNo,canvas);}
     });
-    const finishStroke = (event) => {
-      if (!activeInkStroke || activeInkStroke.page !== pageNo) return;
-      event.preventDefault(); event.stopPropagation();
-      if (!pdfInk[pageNo]) pdfInk[pageNo] = [];
-      pdfInk[pageNo].push(activeInkStroke.stroke);
-      activeInkStroke = null;
-      store.set("ink:" + current.id, pdfInk);
-      drawInkPage(pageNo, canvas);
+    const finish=()=>{
+      if(activeInkStroke&&activeInkStroke.page===pageNo){(pdfInk[pageNo]||(pdfInk[pageNo]=[])).push(activeInkStroke.stroke);activeInkStroke=null;store.set("ink:"+current.id,pdfInk);}
+      if(movingInk&&movingInk.page===pageNo){movingInk=null;store.set("ink:"+current.id,pdfInk);}
+      drawInkPage(pageNo,canvas);
     };
-    canvas.addEventListener("pointerup", finishStroke);
-    canvas.addEventListener("pointercancel", finishStroke);
-    drawInkPage(pageNo, canvas);
+    canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);drawInkPage(pageNo,canvas);
   }
 
   function updateInkCanvases() {
     document.querySelectorAll(".ink-canvas").forEach((canvas) => {
-      canvas.style.pointerEvents = inkEnabled && mode === "pdf" ? "auto" : "none";
+      canvas.style.pointerEvents = inkEnabled && mode === "pdf" ? "auto" : "none";\n      canvas.style.cursor = ({pen:"crosshair","stroke-eraser":"not-allowed",eraser:"cell",select:"move"})[inkTool] || "crosshair";
     });
     const toggle = $("ink-toggle");
     if (toggle) {
@@ -2411,7 +2429,7 @@
     else if (book && book.locations.length()) rendition.display(book.locations.cfiFromPercentage(e.target.value / 100));
   });
   document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && mode && !$("reader").hidden) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && mode === "pdf" && inkEnabled && !$("reader").hidden) { e.preventDefault(); undoInk(); return; }\n    if (e.key === "Delete" && mode === "pdf" && inkEnabled && selectedInk) { e.preventDefault(); inkSnapshot(selectedInk.page); const page=selectedInk.page; pdfInk[page].splice(selectedInk.index,1); selectedInk=null; saveInkPage(page); return; }\n    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && mode && !$("reader").hidden) {
       e.preventDefault();
       e.stopPropagation();
       openSearch();
