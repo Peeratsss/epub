@@ -1466,7 +1466,9 @@
     const rect=canvas.getBoundingClientRect(),width=rect.width||parseFloat(canvas.style.width)||1,height=rect.height||parseFloat(canvas.style.height)||1;
     const dpr=Math.min(window.devicePixelRatio||1,2),ctx=canvas.getContext("2d");
     ctx.clearRect(0,0,canvas.width,canvas.height);ctx.setTransform(dpr,0,0,dpr,0,0);
-    (pdfInk[pageNo]||[]).forEach(stroke=>{
+    const visibleStrokes = (pdfInk[pageNo]||[]).slice();
+    if(activeInkStroke && activeInkStroke.page===pageNo) visibleStrokes.push(activeInkStroke.stroke);
+    visibleStrokes.forEach(stroke=>{
       if(!stroke||!Array.isArray(stroke.points)||!stroke.points.length)return;
       ctx.beginPath();ctx.strokeStyle=stroke.color||"#000000";ctx.lineWidth=Math.max(.5,(Number(stroke.width)||.003)*width);ctx.lineCap="round";ctx.lineJoin="round";
       stroke.points.forEach((p,i)=>{if(!i)ctx.moveTo(p.x*width,p.y*height);else ctx.lineTo(p.x*width,p.y*height);});
