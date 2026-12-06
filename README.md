@@ -41,6 +41,12 @@ A personal, browser-based EPUB, PDF, and saved-web-article reader. Built with pl
 - Annotate PDFs with a pen, erasers, lasso selection and transform, a separate lasso-cut mode, undo, and adjustable stroke smoothing.
 - Export and restore a portable annotation backup.
 
+## Android app (APK)
+
+The Android app is a Capacitor wrapper around the same HTML, CSS, and JavaScript used by the GitHub Pages website. Reader features are shared; mobile-specific layout rules adapt the interface for touch screens. The Android project is generated during the GitHub Actions build, so there is no separate Android copy of the reader logic to maintain.
+
+To build an installable debug APK, open the repository on GitHub, go to **Actions**, run **Build Android APK**, and download the `reader-debug-apk` artifact after the workflow completes. The APK is built from the current repository contents. It requires internet access for the external EPUB.js, PDF.js, JSZip, font, and online lookup resources currently loaded by the reader. Books and annotations remain in the app's local storage; uninstalling the app or clearing its data can erase them, so use annotation backups and keep original book files. The debug APK is for direct testing/sideloading; a Play Store release would need a separately signed release build.
+
 ## Getting started
 
 1. Open the [live Reader](https://peeratsss.github.io/epub/).
