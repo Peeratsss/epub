@@ -1158,8 +1158,9 @@
     pdfPageNodes.clear(); pdfRendered.clear();
     root.innerHTML = "";
     const first = await pdf.getPage(1);
-    const mobilePageInset = window.matchMedia("(max-width: 600px)").matches ? 64 : 44;
-    const base = Math.min(Math.max(view.clientWidth - mobilePageInset, 280), 900) / first.getViewport({ scale: 1 }).width;
+    const isMobileLayout = window.matchMedia("(max-width: 600px)").matches;
+    const availablePageWidth = isMobileLayout ? Math.max(160, view.clientWidth - 32) : Math.max(view.clientWidth - 44, 280);
+    const base = Math.min(availablePageWidth, 900) / first.getViewport({ scale: 1 }).width;
     pdfPageScale = Math.max(base, 0.1) * pdfZoom;
     for (let n = 1; n <= pdfNum; n++) {
       const page = n === 1 ? first : await pdf.getPage(n);
