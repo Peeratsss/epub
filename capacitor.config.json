@@ -1,0 +1,8 @@
+{
+  "appId": "com.peeratsss.reader",
+  "appName": "Reader",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
