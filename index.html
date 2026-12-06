@@ -130,7 +130,7 @@
               <option value="pen">Pen</option>
               <option value="stroke-eraser">Stroke eraser (remove whole stroke)</option>
               <option value="eraser">Normal eraser (rub out parts)</option>
-              <option value="select">Select / move</option>
+              <option value="select">Lasso select + transform</option>
             </select>
           </label>
           <label class="field">Pen color
@@ -145,7 +145,7 @@
           <label class="field">Pen stabilizer <span id="ink-stabilizer-label">4/10</span>
             <input id="ink-stabilizer" type="range" min="0" max="10" step="1" value="4">
           </label>
-          <p class="ink-hint">Ctrl + Z undoes the last annotation action. Select a stroke, then press Delete to remove it. Changes save automatically on this device.</p>
+          <p class="ink-hint">Ctrl + Z undoes the last annotation action. Draw a lasso around strokes; drag inside the box to move or drag a corner to resize. Press Delete to remove the selection. Changes save automatically on this device.</p>
         </div>
         <label class="field" id="book-theme-field">Document theme
           <select id="theme">
@@ -335,7 +335,7 @@
       }
 
       const app = document.createElement("script");
-      app.src = "app.js?v=20261207-pdf-ink-tools-v2";
+      app.src = "app.js?v=20261207-pdf-lasso-v1";
       document.body.appendChild(app);
     })();
   </script>
