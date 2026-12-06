@@ -122,6 +122,17 @@
         <label class="field" id="zoom-field" hidden>Zoom <span id="zoom-label">100%</span>
           <input id="zoom-range" type="range" min="50" max="300" step="10" value="100">
         </label>
+        <div class="ink-settings" id="ink-settings" hidden>
+          <h4>Annotation pen</h4>
+          <label class="field ink-toggle-field"><input id="ink-toggle" type="checkbox"> Enable drawing</label>
+          <label class="field">Pen color
+            <select id="ink-color"><option value="#000000">Black</option><option value="#e53935">Red</option><option value="#1976d2">Blue</option><option value="#2e9d50">Green</option></select>
+          </label>
+          <label class="field">Pen size <span id="ink-size-label">3 px</span>
+            <input id="ink-size" type="range" min="1" max="10" step="1" value="3">
+          </label>
+          <p class="ink-hint">Draw on the page when enabled. Strokes save automatically on this device.</p>
+        </div>
         <label class="field" id="book-theme-field">Document theme
           <select id="theme">
             <option value="light">Light</option>
@@ -310,7 +321,7 @@
       }
 
       const app = document.createElement("script");
-      app.src = "app.js?v=20261120-html-folder-fix";
+      app.src = "app.js?v=20261207-pdf-ink";
       document.body.appendChild(app);
     })();
   </script>
