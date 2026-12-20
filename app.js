@@ -58,6 +58,9 @@
   let theme = store.get("theme", "light");
   let backgroundTheme = store.get("backgroundTheme", "light");
   let fontSize = store.get("fontSize", 100);
+  let epubContentWidth = Number(store.get("epubContentWidth", 100));
+  if (!Number.isFinite(epubContentWidth)) epubContentWidth = 100;
+  epubContentWidth = Math.min(100, Math.max(55, epubContentWidth));
   let fontIdx = store.get("fontIdx", 0);
   let lineH = store.get("lineH", 0); // 0 = book default, otherwise e.g. 1.6
   let pdfZoom = store.get("pdfZoom", 1);
@@ -482,7 +485,7 @@
     const f = FONTS[fontIdx] || FONTS[0];
     let css = `
       html, body { box-sizing: border-box !important; width: 100% !important; min-height: 100% !important; }
-      body { margin: 0 !important; padding: clamp(12px, 7%, 48px) !important; width: 100% !important; max-width: 100% !important; }
+      body { margin: 0 auto !important; padding: clamp(12px, 7%, 48px) !important; width: var(--reader-content-width, 100%) !important; max-width: 100% !important; }
       img, svg, video { max-width: 100% !important; height: auto !important; }
       table { max-width: 100% !important; width: 100% !important; table-layout: fixed !important; }
       th, td { overflow-wrap: anywhere !important; word-break: normal !important; }
@@ -495,6 +498,7 @@
   function styleDoc(doc) {
     let s = doc.getElementById("reader-typo");
     if (!s) { s = doc.createElement("style"); s.id = "reader-typo"; doc.head.appendChild(s); }
+    doc.documentElement.style.setProperty("--reader-content-width", epubContentWidth + "%");
     s.textContent = typographyCSS();
   }
   function applyTypography() {
@@ -529,6 +533,7 @@
     FONTS.forEach((f, i) => { const o = document.createElement("option"); o.value = i; o.textContent = f.name; sel.appendChild(o); });
     sel.value = fontIdx;
     $("size-range").value = fontSize; $("size-label").textContent = fontSize + "%";
+    $("epub-width-range").value = epubContentWidth; $("epub-width-label").textContent = epubContentWidth + "%";
     $("lh-range").value = lineH ? Math.round(lineH * 10) : 11;
     $("lh-label").textContent = lineH ? lineH.toFixed(1) : "Default";
     $("zoom-range").value = Math.round(pdfZoom * 100); $("zoom-label").textContent = Math.round(pdfZoom * 100) + "%";
@@ -593,6 +598,12 @@
       store.set("fontSize", fontSize);
       if (rendition) rendition.themes.fontSize(fontSize + "%");
     });
+    $("epub-width-range").addEventListener("input", (e) => {
+      epubContentWidth = Number(e.target.value);
+      $("epub-width-label").textContent = epubContentWidth + "%";
+      store.set("epubContentWidth", epubContentWidth);
+      if (rendition) applyTypography();
+    });
     $("lh-range").addEventListener("input", (e) => {
       const v = +e.target.value;
       lineH = v <= 11 ? 0 : v / 10;
@@ -652,6 +663,7 @@
     $("zoom-field").hidden = !isPdf;
     $("ink-settings").hidden = !isPdf;
     $("book-theme-field").hidden = isPdf || isArticle;
+    $("epub-width-field").hidden = isPdf || isArticle;
     $("epub-sheet").hidden = isPdf || isArticle;
     $("pdfview").hidden = !isPdf;
     $("article-view").hidden = !isArticle;
