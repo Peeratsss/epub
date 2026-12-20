@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261118-article1">
+  <link rel="stylesheet" href="style.css?v=20261220-manual-width">
 </head>
 <body data-theme="light">
 
@@ -115,6 +115,9 @@
         </label>
         <label class="field" id="size-field">Font size <span id="size-label">100%</span>
           <input id="size-range" type="range" min="70" max="220" step="5" value="100">
+        </label>
+        <label class="field" id="epub-width-field">Page width <span id="epub-width-label">100%</span>
+          <input id="epub-width-range" type="range" min="55" max="100" step="1" value="100">
         </label>
         <label class="field" id="lh-field">Line spacing <span id="lh-label">Default</span>
           <input id="lh-range" type="range" min="11" max="24" step="1" value="11">
@@ -342,7 +345,7 @@
       }
 
       const app = document.createElement("script");
-      app.src = "app.js?v=20261220-epub-layout";
+      app.src = "app.js?v=20261220-manual-width";
       document.body.appendChild(app);
     })();
   </script>
