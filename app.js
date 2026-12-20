@@ -482,8 +482,10 @@
     const f = FONTS[fontIdx] || FONTS[0];
     let css = `
       html, body { box-sizing: border-box !important; width: 100% !important; min-height: 100% !important; }
-      body { margin: 0 !important; padding: 0.5in !important; }
-      img, svg, video, table { max-width: 100% !important; }
+      body { margin: 0 !important; padding: clamp(12px, 7%, 48px) !important; width: 100% !important; max-width: 100% !important; }
+      img, svg, video { max-width: 100% !important; height: auto !important; }
+      table { max-width: 100% !important; width: 100% !important; table-layout: fixed !important; }
+      th, td { overflow-wrap: anywhere !important; word-break: normal !important; }
     `;
     if (f.gf) css += `@import url('https://fonts.googleapis.com/css2?family=${f.gf}&display=swap');\n`;
     if (f.css) css += `body, body *:not(code):not(pre):not(kbd) { font-family: ${f.css} !important; }\n`;
@@ -892,9 +894,15 @@
 
     book = ePub(rec.data);
     book.opened.catch(openFailed);
+    const isMobileReader = window.matchMedia("(max-width: 600px)").matches;
     rendition = book.renderTo("viewer", {
-      width: "100%", height: "100%", flow: "paginated", spread: "none", allowScriptedContent: false,
+      width: "100%", height: "100%",
+      flow: isMobileReader && mobileReadMode === "scroll" ? "scrolled-doc" : "paginated",
+      spread: "none", allowScriptedContent: false,
     });
+    // Keep a single EPUB page in the reader viewport, even when the source
+    // book contains print-oriented page/spread metadata.
+    try { rendition.spread("none"); } catch {}
     for (const [name, rules] of Object.entries(THEMES)) rendition.themes.register(name, rules);
     rendition.themes.fontSize(fontSize + "%");
     rendition.hooks.content.register((contents) => {
